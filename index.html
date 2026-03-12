@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Candidate Ranking Tool</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --text: #e8eaf6;
+    --muted: #7b82a8;
+    --gold: #ffd700;
+    --silver: #c0c0c0;
+    --bronze: #cd7f32;
+    --red: #ff5252;
+    --yellow: #ffc107;
+    --green: #4caf50;
+    --radius: 10px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    padding: 24px 20px;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p {
+    color: var(--muted);
+    margin-top: 6px;
+    font-size: 0.95rem;
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* ── Weights panel ── */
+  .weights-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .weight-item { display: flex; flex-direction: column; gap: 6px; }
+  .weight-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+  .weight-name { color: var(--text); }
+  .weight-pct {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--accent2);
+    min-width: 38px;
+    text-align: right;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+    position: relative;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 6px rgba(108,99,255,0.6);
+    transition: box-shadow 0.2s;
+  }
+  input[type="range"]:hover::-webkit-slider-thumb {
+    box-shadow: 0 0 12px rgba(108,99,255,0.9);
+  }
+  .weight-bar-track {
+    position: relative;
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: visible;
+  }
+
+  .weight-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .btn {
+    padding: 7px 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-outline {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-outline:hover { color: var(--text); border-color: var(--accent); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+
+  /* ── Score Table ── */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: var(--radius);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  thead th {
+    background: var(--surface2);
+    padding: 10px 14px;
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  thead th:first-child { text-align: left; }
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td {
+    padding: 8px 14px;
+    vertical-align: middle;
+  }
+
+  /* Candidate name cell */
+  .candidate-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+  }
+  .cand-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+  .cand-name-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 500;
+    width: 130px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+  .cand-name-input:hover { background: var(--surface2); }
+  .cand-name-input:focus {
+    background: rgba(108,99,255,0.12);
+    cursor: text;
+    outline: 1px solid var(--accent);
+  }
+
+  /* Score input */
+  .score-input {
+    width: 52px;
+    padding: 5px 6px;
+    text-align: center;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+    display: block;
+    margin: 0 auto;
+  }
+  .score-input:focus {
+    border-color: var(--accent);
+    background: rgba(108,99,255,0.1);
+  }
+
+  /* Score color coding */
+  .score-input.score-low    { border-color: #ff525244; background: rgba(255,82,82,0.08); color: #ff7070; }
+  .score-input.score-mid    { border-color: #ffc10744; background: rgba(255,193,7,0.08);  color: #ffc107; }
+  .score-input.score-high   { border-color: #4caf5044; background: rgba(76,175,80,0.08); color: #66bb6a; }
+
+  /* Weighted total cell */
+  .total-cell {
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-align: center;
+    color: var(--accent2);
+  }
+
+  /* ── Leaderboard ── */
+  .leaderboard { display: flex; flex-direction: column; gap: 10px; }
+  .rank-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    transition: all 0.25s ease;
+    cursor: default;
+    position: relative;
+    overflow: hidden;
+  }
+  .rank-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--border);
+    border-radius: 2px 0 0 2px;
+    transition: background 0.25s;
+  }
+  .rank-card.rank-1::before { background: var(--gold); }
+  .rank-card.rank-2::before { background: var(--silver); }
+  .rank-card.rank-3::before { background: var(--bronze); }
+
+  .rank-badge {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+    background: var(--border);
+    color: var(--muted);
+  }
+  .rank-1 .rank-badge { background: linear-gradient(135deg, #ffd700, #ffb300); color: #1a1d27; }
+  .rank-2 .rank-badge { background: linear-gradient(135deg, #e0e0e0, #9e9e9e); color: #1a1d27; }
+  .rank-3 .rank-badge { background: linear-gradient(135deg, #cd7f32, #a0522d); color: #fff; }
+
+  .rank-info { flex: 1; min-width: 0; }
+  .rank-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rank-bar-wrap {
+    margin-top: 5px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .rank-bar {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.4s ease;
+  }
+  .rank-score {
+    font-weight: 800;
+    font-size: 1rem;
+    color: var(--accent2);
+    flex-shrink: 0;
+    min-width: 32px;
+    text-align: right;
+  }
+
+  /* Top skill badges  */
+  .top-skill-tag {
+    font-size: 0.68rem;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: rgba(108,99,255,0.15);
+    border: 1px solid rgba(108,99,255,0.3);
+    color: #a9a4ff;
+    white-space: nowrap;
+    margin-top: 3px;
+    display: inline-block;
+  }
+
+  /* ── Skill Breakdown Tooltip ── */
+  .breakdown-modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .breakdown-modal.active { display: flex; }
+  .breakdown-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+    width: 440px;
+    max-width: 95vw;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    position: relative;
+  }
+  .breakdown-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 18px;
+    color: var(--text);
+  }
+  .breakdown-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: var(--surface2);
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .breakdown-close:hover { background: var(--border); color: var(--text); }
+  .breakdown-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .breakdown-skill-name {
+    width: 210px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .breakdown-bar-wrap {
+    flex: 1;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .breakdown-bar {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.3s;
+  }
+  .breakdown-val {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent2);
+    width: 30px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .breakdown-weight-note {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Export bar ── */
+  .export-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+    max-width: 1400px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0 0 8px;
+  }
+  .export-label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Candidate Ranking Tool</h1>
+  <p>Score candidates across key skills &mdash; adjust weights to see who rises to the top</p>
+</header>
+
+<!-- Export/action bar -->
+<div class="export-bar">
+  <span class="export-label">Actions:</span>
+  <button class="btn btn-outline" onclick="equalizeWeights()">Equal Weights</button>
+  <button class="btn btn-outline" onclick="exportCSV()">&#x2B07; Export CSV</button>
+  <button class="btn btn-danger" onclick="resetAll()">Reset Scores</button>
+</div>
+
+<div class="layout">
+
+  <!-- LEFT: weights + table -->
+  <div>
+
+    <!-- Weights Panel -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title"><span class="dot"></span>Skill Weights</div>
+      <div class="weights-panel" id="weightsPanel"></div>
+      <div class="weight-actions">
+        <button class="btn btn-accent" onclick="normalizeWeights()">Normalize to 100%</button>
+        <button class="btn btn-outline" onclick="equalizeWeights()">Equal Weights</button>
+      </div>
+    </div>
+
+    <!-- Scores Table -->
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:var(--accent2)"></span>Candidate Scores <span style="color:var(--muted);font-size:0.75rem;font-weight:400;text-transform:none;letter-spacing:0;margin-left:auto">Click a name to edit &bull; Scores 1–10</span></div>
+      <div class="table-wrap">
+        <table id="scoreTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Leaderboard -->
+  <div>
+    <div class="card" style="position:sticky;top:20px">
+      <div class="card-title"><span class="dot" style="background:var(--gold)"></span>Live Ranking <span style="margin-left:auto;color:var(--muted);font-size:0.75rem;font-weight:400;text-transform:none;letter-spacing:0">Click card for breakdown</span></div>
+      <div class="leaderboard" id="leaderboard"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Breakdown Modal -->
+<div class="breakdown-modal" id="breakdownModal" onclick="closeBreakdown(event)">
+  <div class="breakdown-box" id="breakdownBox">
+    <button class="breakdown-close" onclick="closeBreakdown()">&#10005;</button>
+    <div class="breakdown-title" id="breakdownTitle"></div>
+    <div id="breakdownContent"></div>
+    <div class="breakdown-weight-note" id="breakdownNote"></div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────
+
+const SKILLS = [
+  { id: 'tech',    label: 'Technical Skills',                      short: 'Technical'      },
+  { id: 'design',  label: 'System Design & AI Architecture',        short: 'Sys. Design'    },
+  { id: 'prob',    label: 'Problem Solving & Critical Thinking',    short: 'Problem Solving'},
+  { id: 'expl',    label: 'Explainability & Communication',         short: 'Explainability' },
+  { id: 'exp',     label: 'Experience & Practical Projects',        short: 'Experience'     },
+];
+
+const AVATAR_COLORS = [
+  ['#6c63ff','#e8eaf6'],['#00d4aa','#1a1d27'],['#ff6584','#fff'],
+  ['#ffc107','#1a1d27'],['#4fc3f7','#1a1d27'],['#a78bfa','#fff'],['#f97316','#fff']
+];
+
+// Default scores (feel free to edit)
+const DEFAULT_SCORES = [
+  { name: 'Charuka',   tech:8, design:8, prob:8, expl:8, exp:7 },
+  { name: 'Praneeth',    tech:8, design:8, prob:8, expl:5, exp:6 },
+  { name: 'Danuka',     tech:6, design:7, prob:8, expl:6, exp:7 },
+  { name: 'Tharuka',      tech:6, design:6, prob:6, expl:9, exp:7 },
+  { name: 'Rumesh',      tech:5, design:6, prob:7, expl:7, exp:7 },
+  { name: 'Adeepan',    tech:4, design:6, prob:5, expl:5, exp:6 },
+  { name: 'Kajeevan',  tech:4, design:5, prob:5, expl:5, exp:5 },
+];
+
+// State — persisted in localStorage
+function loadState() {
+  const savedCandidates = localStorage.getItem('avonet_candidates');
+  const savedWeights    = localStorage.getItem('avonet_weights');
+  return {
+    candidates: savedCandidates ? JSON.parse(savedCandidates) : JSON.parse(JSON.stringify(DEFAULT_SCORES)),
+    weights:    savedWeights    ? JSON.parse(savedWeights)    : { tech: 20, design: 20, prob: 20, expl: 20, exp: 20 },
+  };
+}
+function saveState() {
+  localStorage.setItem('avonet_candidates', JSON.stringify(candidates));
+  localStorage.setItem('avonet_weights',    JSON.stringify(weights));
+}
+const _state = loadState();
+let candidates = _state.candidates;
+let weights    = _state.weights;
+
+// ─────────────────────────────────────────────
+// BUILD UI
+// ─────────────────────────────────────────────
+
+function buildWeightsPanel() {
+  const panel = document.getElementById('weightsPanel');
+  panel.innerHTML = '';
+  SKILLS.forEach(skill => {
+    const item = document.createElement('div');
+    item.className = 'weight-item';
+    item.innerHTML = `
+      <div class="weight-header">
+        <span class="weight-name">${skill.label}</span>
+        <span class="weight-pct" id="pct_${skill.id}">${weights[skill.id]}%</span>
+      </div>
+      <input type="range" min="0" max="100" value="${weights[skill.id]}"
+        id="slider_${skill.id}"
+        oninput="onWeightChange('${skill.id}', this.value)"
+      />
+    `;
+    panel.appendChild(item);
+  });
+}
+
+function buildTableHead() {
+  const head = document.getElementById('tableHead');
+  let html = '<tr><th style="text-align:left">Candidate</th>';
+  SKILLS.forEach(s => { html += `<th title="${s.label}">${s.short}</th>`; });
+  html += '<th>Weighted Score</th></tr>';
+  head.innerHTML = html;
+}
+
+function buildTableBody() {
+  const body = document.getElementById('tableBody');
+  body.innerHTML = '';
+  candidates.forEach((cand, i) => {
+    const [bg, fg] = AVATAR_COLORS[i % AVATAR_COLORS.length];
+    const initials = cand.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const tr = document.createElement('tr');
+    tr.id = `row_${i}`;
+    let html = `<td>
+      <div class="candidate-cell">
+        <div class="cand-avatar" style="background:${bg};color:${fg}">${initials}</div>
+        <input class="cand-name-input" type="text" value="${escHtml(cand.name)}"
+          oninput="renameCand(${i}, this.value)"
+          title="Click to rename"
+        />
+      </div>
+    </td>`;
+    SKILLS.forEach(s => {
+      html += `<td>
+        <input class="score-input" type="number"
+          min="1" max="10" step="1"
+          value="${cand[s.id]}"
+          id="score_${i}_${s.id}"
+          oninput="onScoreChange(${i}, '${s.id}', this.value)"
+          onblur="clampScore(${i}, '${s.id}', this)"
+        />
+      </td>`;
+    });
+    html += `<td class="total-cell" id="total_${i}">—</td>`;
+    tr.innerHTML = html;
+    body.appendChild(tr);
+  });
+  colorizeScores();
+}
+
+// ─────────────────────────────────────────────
+// SCORING ENGINE
+// ─────────────────────────────────────────────
+
+function weightedScore(cand) {
+  let total = 0, wSum = 0;
+  SKILLS.forEach(s => {
+    const w = parseFloat(weights[s.id]) || 0;
+    total += (cand[s.id] || 0) * w;
+    wSum += w;
+  });
+  if (wSum === 0) return 0;
+  return total / wSum;
+}
+
+function updateTotals() {
+  candidates.forEach((cand, i) => {
+    const ws = weightedScore(cand);
+    const el = document.getElementById(`total_${i}`);
+    if (el) el.textContent = ws.toFixed(2);
+  });
+}
+
+function updateLeaderboard() {
+  const ranked = candidates
+    .map((c, i) => ({ ...c, _idx: i, _score: weightedScore(c) }))
+    .sort((a, b) => b._score - a._score);
+
+  const maxScore = ranked.length ? ranked[0]._score : 10;
+
+  const board = document.getElementById('leaderboard');
+  board.innerHTML = '';
+
+  ranked.forEach((c, rank) => {
+    const [bg] = AVATAR_COLORS[c._idx % AVATAR_COLORS.length];
+    const pct = maxScore > 0 ? ((c._score / 10) * 100).toFixed(1) : 0;
+    const rankClass = rank === 0 ? 'rank-1' : rank === 1 ? 'rank-2' : rank === 2 ? 'rank-3' : '';
+    const medal = rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : rank + 1;
+
+    // find top contributing skill (score × weight)
+    let topSkill = null, topVal = -1;
+    SKILLS.forEach(s => {
+      const contrib = (c[s.id] || 0) * (parseFloat(weights[s.id]) || 0);
+      if (contrib > topVal) { topVal = contrib; topSkill = s; }
+    });
+
+    const div = document.createElement('div');
+    div.className = `rank-card ${rankClass}`;
+    div.title = 'Click for skill breakdown';
+    div.onclick = () => showBreakdown(c._idx);
+    div.innerHTML = `
+      <div class="rank-badge">${medal}</div>
+      <div class="rank-info">
+        <div class="rank-name">${escHtml(c.name)}</div>
+        ${topSkill && (parseFloat(weights[topSkill.id])||0) > 0
+          ? `<span class="top-skill-tag">&#x2605; ${topSkill.short}</span>`
+          : ''}
+        <div class="rank-bar-wrap">
+          <div class="rank-bar" style="width:${pct}%"></div>
+        </div>
+      </div>
+      <div class="rank-score">${c._score.toFixed(1)}</div>
+    `;
+    board.appendChild(div);
+  });
+}
+
+function refreshAll() {
+  updateTotals();
+  updateLeaderboard();
+  colorizeScores();
+  saveState();
+}
+
+// ─────────────────────────────────────────────
+// EVENT HANDLERS
+// ─────────────────────────────────────────────
+
+function onWeightChange(skillId, val) {
+  weights[skillId] = parseFloat(val);
+  document.getElementById(`pct_${skillId}`).textContent = parseFloat(val) + '%';
+  refreshAll();
+}
+
+function onScoreChange(candIdx, skillId, val) {
+  const v = parseFloat(val);
+  candidates[candIdx][skillId] = isNaN(v) ? 0 : Math.min(10, Math.max(0, v));
+  refreshAll();
+}
+
+function clampScore(candIdx, skillId, input) {
+  const v = parseFloat(input.value);
+  if (isNaN(v) || v < 1) { input.value = 1; candidates[candIdx][skillId] = 1; }
+  else if (v > 10) { input.value = 10; candidates[candIdx][skillId] = 10; }
+  else { candidates[candIdx][skillId] = Math.round(v); input.value = Math.round(v); }
+  colorizeOne(candIdx, skillId);
+  refreshAll();
+}
+
+function renameCand(idx, val) {
+  candidates[idx].name = val;
+  updateLeaderboard(); // refresh names in leaderboard
+}
+
+function equalizeWeights() {
+  SKILLS.forEach(s => {
+    weights[s.id] = 20;
+    const slider = document.getElementById(`slider_${s.id}`);
+    const pct = document.getElementById(`pct_${s.id}`);
+    if (slider) slider.value = 20;
+    if (pct) pct.textContent = '20%';
+  });
+  refreshAll();
+}
+
+function normalizeWeights() {
+  const total = SKILLS.reduce((s, sk) => s + (parseFloat(weights[sk.id]) || 0), 0);
+  if (total === 0) return;
+  SKILLS.forEach(sk => {
+    const norm = Math.round((weights[sk.id] / total) * 100);
+    weights[sk.id] = norm;
+    const slider = document.getElementById(`slider_${sk.id}`);
+    const pct = document.getElementById(`pct_${sk.id}`);
+    if (slider) slider.value = norm;
+    if (pct) pct.textContent = norm + '%';
+  });
+  refreshAll();
+}
+
+function resetAll() {
+  if (!confirm('Reset all scores to defaults?')) return;
+  candidates = JSON.parse(JSON.stringify(DEFAULT_SCORES));
+  weights    = { tech: 20, design: 20, prob: 20, expl: 20, exp: 20 };
+  localStorage.removeItem('avonet_candidates');
+  localStorage.removeItem('avonet_weights');
+  buildWeightsPanel();
+  buildTableBody();
+  refreshAll();
+}
+
+// ─────────────────────────────────────────────
+// COLOR CODING
+// ─────────────────────────────────────────────
+
+function scoreClass(v) {
+  if (v <= 4) return 'score-low';
+  if (v <= 7) return 'score-mid';
+  return 'score-high';
+}
+
+function colorizeAll() {
+  candidates.forEach((_, i) => {
+    SKILLS.forEach(s => colorizeOne(i, s.id));
+  });
+}
+
+function colorizeOne(i, skillId) {
+  const el = document.getElementById(`score_${i}_${skillId}`);
+  if (!el) return;
+  el.className = 'score-input ' + scoreClass(parseFloat(el.value));
+}
+
+function colorizeScores() { colorizeAll(); }
+
+// ─────────────────────────────────────────────
+// BREAKDOWN MODAL
+// ─────────────────────────────────────────────
+
+function showBreakdown(candIdx) {
+  const cand = candidates[candIdx];
+  document.getElementById('breakdownTitle').textContent = `Skill Breakdown — ${cand.name}`;
+
+  const totalW = SKILLS.reduce((s, sk) => s + (parseFloat(weights[sk.id]) || 0), 0);
+  const ws = weightedScore(cand);
+
+  let html = '';
+  SKILLS.forEach(sk => {
+    const score = cand[sk.id] || 0;
+    const w = parseFloat(weights[sk.id]) || 0;
+    const effectivePct = totalW > 0 ? ((w / totalW) * 100).toFixed(0) : 0;
+    html += `
+      <div class="breakdown-row">
+        <div class="breakdown-skill-name">${sk.label} <span style="color:var(--accent);font-size:0.7rem">(${effectivePct}% weight)</span></div>
+        <div class="breakdown-bar-wrap">
+          <div class="breakdown-bar" style="width:${(score/10)*100}%"></div>
+        </div>
+        <div class="breakdown-val">${score}</div>
+      </div>
+    `;
+  });
+
+  document.getElementById('breakdownContent').innerHTML = html;
+  document.getElementById('breakdownNote').innerHTML =
+    `Weighted score: <strong style="color:var(--accent2)">${ws.toFixed(2)} / 10</strong>&nbsp;&nbsp;&bull;&nbsp;&nbsp;
+     ${totalW === 0 ? '<span style="color:var(--red)">⚠ All weights are 0 — set at least one slider above 0</span>' :
+       `Weights used: ${SKILLS.map(s => `${s.short} ${Math.round((weights[s.id]||0)/(totalW||1)*100)}%`).join(', ')}`}`;
+
+  document.getElementById('breakdownModal').classList.add('active');
+}
+
+function closeBreakdown(e) {
+  if (!e || e.target === document.getElementById('breakdownModal') || e.target.classList.contains('breakdown-close')) {
+    document.getElementById('breakdownModal').classList.remove('active');
+  }
+}
+
+// Keyboard close
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.getElementById('breakdownModal').classList.remove('active');
+});
+
+// ─────────────────────────────────────────────
+// EXPORT CSV
+// ─────────────────────────────────────────────
+
+function exportCSV() {
+  const ranked = candidates
+    .map((c, i) => ({ ...c, _idx: i, _score: weightedScore(c) }))
+    .sort((a, b) => b._score - a._score);
+
+  let csv = ['Rank,Name,' + SKILLS.map(s => s.label).join(',') + ',Weighted Score'];
+  ranked.forEach((c, rank) => {
+    csv.push([
+      rank + 1,
+      `"${c.name.replace(/"/g,'""')}"`,
+      ...SKILLS.map(s => c[s.id]),
+      c._score.toFixed(2)
+    ].join(','));
+  });
+  // add weight row
+  csv.push('');
+  csv.push('Weights used:,' + SKILLS.map(s => s.label).join(','));
+  csv.push(',' + SKILLS.map(s => weights[s.id] + '%').join(','));
+
+  const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'candidate_ranking.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ─────────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────────
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+
+buildWeightsPanel();
+buildTableHead();
+buildTableBody();
+refreshAll();
+</script>
+</body>
+</html>
